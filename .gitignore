@@ -1,0 +1,43 @@
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Go
+backend/tmp/
+backend/vendor/
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.turbo/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Docker volumes (local dev)
+pgdata/
+redisdata/
+miniodata/
+typesensedata/
+
+# Logs
+*.log
+
+# Certs (local dev self-signed)
+nginx/certs/*.pem
+nginx/certs/*.key
+
+# Build artifacts
+backend/mastercap-api
+backend/mastercap-worker

@@ -1,0 +1,25 @@
+# Development stage
+FROM golang:1.25-alpine AS dev
+WORKDIR /app
+RUN apk add --no-cache gcc musl-dev tesseract-ocr tesseract-ocr-data-eng
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+CMD ["go", "run", "worker/main.go"]
+
+# Build stage
+FROM golang:1.25-alpine AS builder
+WORKDIR /app
+RUN apk add --no-cache gcc musl-dev
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /mastercap-worker worker/main.go
+
+# Production stage
+FROM alpine:3.19
+RUN apk add --no-cache ca-certificates tzdata tesseract-ocr tesseract-ocr-data-eng chromium
+WORKDIR /app
+COPY --from=builder /mastercap-worker .
+EXPOSE 8081
+CMD ["./mastercap-worker"]

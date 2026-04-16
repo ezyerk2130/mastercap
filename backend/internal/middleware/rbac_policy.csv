@@ -1,0 +1,30 @@
+p, founder, /api/v1/org/:orgId/*, *
+p, founder, /api/v1/org/:orgId/shares/*, *
+p, founder, /api/v1/org/:orgId/governance/*, *
+p, founder, /api/v1/org/:orgId/vault/*, *
+p, founder, /api/v1/org/:orgId/compliance/*, *
+p, founder, /api/v1/org/:orgId/esop/*, *
+
+p, board_member, /api/v1/org/:orgId/cap-table, read
+p, board_member, /api/v1/org/:orgId/governance/*, *
+p, board_member, /api/v1/org/:orgId/vault/*, read
+p, board_member, /api/v1/org/:orgId/compliance/*, read
+p, board_member, /api/v1/org/:orgId/directors, read
+
+p, investor, /api/v1/org/:orgId/cap-table, read
+p, investor, /api/v1/org/:orgId/vault/documents, read
+p, investor, /api/v1/org/:orgId/compliance/status, read
+
+p, employee, /api/v1/org/:orgId/esop/*, read
+p, employee, /api/v1/org/:orgId/vault/documents, read
+
+p, legal, /api/v1/org/:orgId/*, read
+p, legal, /api/v1/org/:orgId/compliance/*, *
+p, legal, /api/v1/org/:orgId/vault/*, *
+
+p, hr, /api/v1/org/:orgId/esop/*, *
+p, hr, /api/v1/org/:orgId/vault/documents, read
+
+p, admin, /api/v1/org/:orgId/*, *
+
+g, admin, founder

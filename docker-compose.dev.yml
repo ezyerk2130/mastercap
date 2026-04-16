@@ -1,0 +1,130 @@
+version: '3.9'
+
+services:
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: dev
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/messages:/app/messages
+      - ./frontend/public:/app/public
+    environment:
+      - NODE_ENV=development
+      - NEXT_PUBLIC_API_URL=http://localhost:8080
+    ports:
+      - "3000:3000"
+    command: npm run dev
+    depends_on:
+      - api
+    networks:
+      - mastercap-net
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: dev
+    volumes:
+      - ./backend:/app
+    environment:
+      - DATABASE_URL=postgres://mastercap:${DB_PASSWORD}@db:5432/mastercap?sslmode=disable
+      - REDIS_URL=redis://cache:6379
+      - MINIO_ENDPOINT=storage:9000
+      - TYPESENSE_HOST=search
+      - JWT_SECRET=${JWT_SECRET}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
+      - GO_ENV=development
+    ports:
+      - "8080:8080"
+    command: go run github.com/air-verse/air@latest -c .air.toml
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started
+    networks:
+      - mastercap-net
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.worker
+      target: dev
+    volumes:
+      - ./backend:/app
+    environment:
+      - DATABASE_URL=postgres://mastercap:${DB_PASSWORD}@db:5432/mastercap?sslmode=disable
+      - REDIS_URL=redis://cache:6379
+      - MINIO_ENDPOINT=storage:9000
+      - GO_ENV=development
+    command: go run github.com/air-verse/air@latest -c .air.worker.toml
+    depends_on:
+      - db
+      - cache
+    networks:
+      - mastercap-net
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_DB=mastercap
+      - POSTGRES_USER=mastercap
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/migrations/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mastercap"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "5432:5432"
+    networks:
+      - mastercap-net
+
+  cache:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redisdata:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - mastercap-net
+
+  storage:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
+    volumes:
+      - miniodata:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    networks:
+      - mastercap-net
+
+  search:
+    image: typesense/typesense:26.0
+    command: --data-dir /data --api-key=${TYPESENSE_API_KEY}
+    volumes:
+      - typesensedata:/data
+    ports:
+      - "8108:8108"
+    networks:
+      - mastercap-net
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:
+  typesensedata:
+
+networks:
+  mastercap-net:
+    driver: bridge
