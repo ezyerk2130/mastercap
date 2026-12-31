@@ -39,8 +39,14 @@ CREATE INDEX IF NOT EXISTS idx_directors_org_active
   WHERE resignation_date IS NULL;
 
 -- Audit log: append-only inserts (reads stay tenant-scoped via SELECT policy).
-CREATE POLICY audit_log_insert ON audit_log
-  FOR INSERT
-  WITH CHECK (true);
+DO $$
+BEGIN
+  CREATE POLICY audit_log_insert ON audit_log
+    FOR INSERT
+    WITH CHECK (true);
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END
+$$;
 
 ANALYZE;

@@ -22,5 +22,6 @@ RUN apk add --no-cache ca-certificates tzdata
 WORKDIR /app
 COPY --from=builder /mastercap-api .
 COPY migrations ./migrations
+COPY internal/middleware/rbac_model.conf internal/middleware/rbac_policy.csv ./internal/middleware/
 EXPOSE 8080
 CMD ["./mastercap-api"]
