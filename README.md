@@ -29,6 +29,14 @@ The app will be available at:
 - **MinIO Console:** http://localhost:9001
 - **Typesense:** http://localhost:8108
 
+### Database migrations
+
+Fresh installs load `backend/migrations/init.sql` via Docker. On an existing database, apply incremental scripts in order (for example performance indexes):
+
+```bash
+psql "$DATABASE_URL" -f backend/migrations/003_performance_indexes.sql
+```
+
 ### Manual Setup (without Docker)
 
 **Backend:**

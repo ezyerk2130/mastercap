@@ -11,12 +11,12 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/recover"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
 	"github.com/mastercap/backend/config"
+	"github.com/mastercap/backend/internal/platform"
 	"github.com/mastercap/backend/internal/middleware"
 	"github.com/mastercap/backend/internal/modules/auth"
 	"github.com/mastercap/backend/internal/modules/equity"
@@ -42,7 +42,7 @@ func main() {
 
 	// Connect to PostgreSQL
 	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	pool, err := platform.NewPool(ctx, cfg.DatabaseURL)
 	if err != nil {
 		log.Fatal().Err(err).Msg("failed to connect to database")
 	}
