@@ -4,30 +4,148 @@
 
 MasterCap is a "Carta for Tanzania" — a hybrid SaaS + Internal Admin platform for equity management, corporate governance visualization, and statutory compliance. It serves Tanzanian companies of all sizes via a "Software-with-a-Service" (SwaS) model.
 
-## Quick Start
+## Quick Start (Docker on your machine)
 
-### Prerequisites
+Run the full stack on your laptop or desktop with **Docker Desktop** (or Docker Engine + Compose plugin). Open the project folder in a terminal — these commands run on **your machine**, not inside a remote cloud VM.
 
-- [Docker](https://docs.docker.com/get-docker/) and Docker Compose
-- Copy `.env.example` to `.env` and fill in the values
+### 1. Prerequisites
 
-### Run with Docker
+| Requirement | Notes |
+|-------------|--------|
+| [Docker Desktop](https://docs.docker.com/get-docker/) | Windows, macOS, or Linux; start Docker so the engine is running |
+| Git | Clone this repository |
+| Ports free | **3000**, **8080** (dev) or **80** (prod), **5432**, **6379**, **9000–9001**, **8108** |
+
+Check Docker:
 
 ```bash
-# Production
-cp .env.example .env
-# Edit .env with your secrets
-docker compose up --build
-
-# Development (with hot reload)
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+docker compose version
+docker info
 ```
 
-The app will be available at:
-- **Frontend:** http://localhost:80 (production) or http://localhost:3000 (dev)
-- **API:** http://localhost:8080
-- **MinIO Console:** http://localhost:9001
-- **Typesense:** http://localhost:8108
+### 2. Configure environment
+
+```bash
+cp .env.example .env
+```
+
+The example file includes **safe local defaults**. Before any shared or production deployment, change at least:
+
+- `DB_PASSWORD`
+- `JWT_SECRET`
+- `ENCRYPTION_KEY` (64 hex characters)
+- `MINIO_ROOT_PASSWORD`
+- `TYPESENSE_API_KEY`
+
+### 3. Development (recommended): hot reload
+
+API and Next.js reload when you edit code. **Use only** `docker-compose.dev.yml` (do not merge with `docker-compose.yml`).
+
+```bash
+# Option A — helper script
+./scripts/docker-dev-up.sh
+
+# Option B — direct compose
+docker compose -f docker-compose.dev.yml up --build
+```
+
+Stop with `Ctrl+C`, or run detached with `-d`:
+
+```bash
+docker compose -f docker-compose.dev.yml up --build -d
+```
+
+| Service | URL |
+|---------|-----|
+| Web app | http://localhost:3000 |
+| API health | http://localhost:8080/api/v1/health |
+| MinIO console | http://localhost:9001 (login: `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` from `.env`) |
+| Typesense | http://localhost:8108 |
+
+Ensure `.env` has:
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:8080
+```
+
+The browser calls the API on port **8080**; inside the compose network, services use hostnames `db`, `cache`, `api`, `storage`, and `search`.
+
+### 4. Production-style stack (nginx)
+
+Built images behind nginx on port 80:
+
+```bash
+./scripts/docker-prod-up.sh
+# or: docker compose up --build
+```
+
+Set in `.env` before building the frontend:
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost
+```
+
+The Next.js image bakes this URL at build time. The app and API are served through nginx:
+
+| Service | URL |
+|---------|-----|
+| Web + API (proxied) | http://localhost |
+| API (direct) | http://localhost:8080/api/v1/health |
+
+### 5. First login
+
+1. Open http://localhost:3000/signup and register a company, or  
+2. Use the API: `POST http://localhost:8080/api/v1/auth/register` with JSON `email`, `password`, `full_name`, `company_name`.
+
+Then sign in at http://localhost:3000/login.
+
+### 6. Useful commands
+
+```bash
+# Logs (development)
+docker compose -f docker-compose.dev.yml logs -f api web
+
+# Reset database and volumes (destructive)
+docker compose -f docker-compose.dev.yml down -v
+
+# Rebuild after dependency changes
+docker compose -f docker-compose.dev.yml build --no-cache api web
+```
+
+### 7. Database migrations
+
+**New** Docker volumes run automatically on first start:
+
+1. `backend/migrations/init.sql` (schema + RLS)
+2. `backend/migrations/003_performance_indexes.sql` (indexes)
+
+If you already had a Postgres volume from an older clone, either remove the volume (`down -v`) or apply manually:
+
+```bash
+docker compose -f docker-compose.dev.yml exec db \
+  psql -U mastercap -d mastercap -f /docker-entrypoint-initdb.d/02-performance.sql
+```
+
+On a non-Docker Postgres:
+
+```bash
+psql "$DATABASE_URL" -f backend/migrations/003_performance_indexes.sql
+```
+
+### 8. Troubleshooting
+
+| Symptom | What to try |
+|---------|-------------|
+| `connection refused` on :3000 or :8080 | Wait until `api` and `web` are healthy: `docker compose -f docker-compose.dev.yml ps` |
+| API exits on startup | Missing `ENCRYPTION_KEY` or `JWT_SECRET` in `.env` |
+| Login 500 after DB upgrade | Recreate DB volume or run migration `003_performance_indexes.sql` |
+| Port already in use | Stop local Postgres/Redis on 5432/6379 or change port mappings in compose |
+| Frontend cannot reach API | Match `NEXT_PUBLIC_API_URL` to how you access the API (see sections 3 and 4) |
+| `Bind for 0.0.0.0:5432 failed` | Another Postgres is using 5432 — stop it or remove the `5432:5432` mapping in dev compose |
+
+### Manual setup (without Docker)
+
+If you prefer native Postgres and Redis instead of containers, see below.
 
 ### Manual Setup (without Docker)
 

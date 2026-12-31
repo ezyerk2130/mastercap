@@ -28,8 +28,7 @@ import type {
   ShareClass,
   Shareholder,
 } from "@/types/api";
-
-const ORG_ID = "00000000-0000-0000-0000-000000000000";
+import { useOrganization } from "@/hooks/useOrganization";
 
 // ---------------------------------------------------------------------------
 // Zod schema for new grant form
@@ -121,11 +120,13 @@ function ErrorPanel({
 function NewGrantModal({
   open,
   onOpenChange,
+  orgId,
   shareClasses,
   employees,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  orgId: string;
   shareClasses: ShareClass[];
   employees: Shareholder[];
 }) {
@@ -151,11 +152,11 @@ function NewGrantModal({
   const mutation = useMutation({
     mutationFn: (data: GrantFormData) =>
       api.post<ApiResponse<ESOPGrant>>(
-        `/api/v1/org/${ORG_ID}/esop/grants`,
+        `/api/v1/org/${orgId}/esop/grants`,
         data
       ),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["esopGrants", ORG_ID] });
+      queryClient.invalidateQueries({ queryKey: ["esopGrants", orgId] });
       reset();
       onOpenChange(false);
     },
@@ -365,32 +366,36 @@ function NewGrantModal({
 export default function ESOPPage() {
   const t = useTranslations("esop");
   const tc = useTranslations("common");
+  const { orgId } = useOrganization();
   const [modalOpen, setModalOpen] = useState(false);
   const [sorting, setSorting] = useState<SortingState>([]);
 
   // --- Queries ---
 
   const grantsQuery = useQuery({
-    queryKey: ["esopGrants", ORG_ID],
+    queryKey: ["esopGrants", orgId],
+    enabled: Boolean(orgId),
     queryFn: () =>
       api.get<ApiResponse<ESOPGrant[]>>(
-        `/api/v1/org/${ORG_ID}/esop/grants`
+        `/api/v1/org/${orgId}/esop/grants`
       ),
   });
 
   const shareClassesQuery = useQuery({
-    queryKey: ["shareClasses", ORG_ID],
+    queryKey: ["shareClasses", orgId],
+    enabled: Boolean(orgId),
     queryFn: () =>
       api.get<ApiResponse<ShareClass[]>>(
-        `/api/v1/org/${ORG_ID}/share-classes`
+        `/api/v1/org/${orgId}/share-classes`
       ),
   });
 
   const shareholdersQuery = useQuery({
-    queryKey: ["shareholders", ORG_ID],
+    queryKey: ["shareholders", orgId],
+    enabled: Boolean(orgId),
     queryFn: () =>
       api.get<ApiResponse<Shareholder[]>>(
-        `/api/v1/org/${ORG_ID}/shareholders`
+        `/api/v1/org/${orgId}/shareholders`
       ),
   });
 
@@ -638,6 +643,7 @@ export default function ESOPPage() {
       <NewGrantModal
         open={modalOpen}
         onOpenChange={setModalOpen}
+        orgId={orgId}
         shareClasses={shareClasses}
         employees={employees}
       />

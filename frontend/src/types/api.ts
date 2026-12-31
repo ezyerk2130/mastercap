@@ -155,6 +155,24 @@ export interface CapTableEntry {
   currency: string;
 }
 
+export interface CapTableResponse {
+  entries: CapTableEntry[] | null;
+  total_shares: string;
+}
+
+export interface ComplianceSummary {
+  total: number;
+  pending: number;
+  submitted: number;
+  overdue: number;
+  waived: number;
+}
+
+export interface ComplianceStatusResponse {
+  items: ComplianceItem[] | null;
+  summary: ComplianceSummary;
+}
+
 // Governance
 export interface Director {
   id: string;

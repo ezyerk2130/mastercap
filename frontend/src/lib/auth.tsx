@@ -16,7 +16,6 @@ import type {
   LoginResponse,
   RefreshTokenResponse,
   User,
-  UserResponse,
 } from "@/types/api";
 
 interface AuthState {
@@ -52,6 +51,7 @@ function storeTokens(accessToken: string, refreshToken: string): void {
 function clearTokens(): void {
   localStorage.removeItem(TOKEN_KEYS.access);
   localStorage.removeItem(TOKEN_KEYS.refresh);
+  localStorage.removeItem("org_name");
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -77,12 +77,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       storeTokens(response.data.access_token, response.data.refresh_token);
 
-      const userResponse = await api.get<ApiResponse<UserResponse>>(
-        "/api/v1/auth/me"
-      );
+      const userResponse = await api.get<ApiResponse<User>>("/api/v1/auth/me");
 
       setState({
-        user: userResponse.data.user,
+        user: userResponse.data,
         isLoading: false,
         isAuthenticated: true,
       });
@@ -98,10 +96,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     if (accessToken) {
       api
-        .get<ApiResponse<UserResponse>>("/api/v1/auth/me")
+        .get<ApiResponse<User>>("/api/v1/auth/me")
         .then((response) => {
           setState({
-            user: response.data.user,
+            user: response.data,
             isLoading: false,
             isAuthenticated: true,
           });

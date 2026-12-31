@@ -1,4 +1,20 @@
+# Production-style stack (nginx + built images). For day-to-day coding on your machine,
+# prefer docker-compose.dev.yml instead — see README.md.
 version: '3.9'
+
+x-app-db-env: &app-db-env
+  DATABASE_URL: postgres://mastercap:${DB_PASSWORD}@db:5432/mastercap?sslmode=disable
+  REDIS_URL: redis://cache:6379
+  MINIO_ENDPOINT: storage:9000
+  MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+  MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+  MINIO_BUCKET_DOCS: ${MINIO_BUCKET_DOCS:-mastercap-documents}
+  TYPESENSE_HOST: search
+  TYPESENSE_API_KEY: ${TYPESENSE_API_KEY}
+  JWT_SECRET: ${JWT_SECRET}
+  JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+  GO_ENV: production
 
 services:
   nginx:
@@ -19,9 +35,13 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost}
+    env_file:
+      - .env
     environment:
-      - NODE_ENV=production
-      - NEXT_PUBLIC_API_URL=http://api:8080
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost}
     depends_on:
       - api
     networks:
@@ -31,17 +51,20 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    env_file:
+      - .env
     environment:
-      - DATABASE_URL=postgres://mastercap:${DB_PASSWORD}@db:5432/mastercap?sslmode=disable
-      - REDIS_URL=redis://cache:6379
-      - MINIO_ENDPOINT=storage:9000
-      - TYPESENSE_HOST=search
-      - JWT_SECRET=${JWT_SECRET}
-      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
+      <<: *app-db-env
+    ports:
+      - "8080:8080"
     depends_on:
       db:
         condition: service_healthy
       cache:
+        condition: service_started
+      storage:
+        condition: service_started
+      search:
         condition: service_started
     networks:
       - mastercap-net
@@ -50,30 +73,37 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile.worker
+    env_file:
+      - .env
     environment:
-      - DATABASE_URL=postgres://mastercap:${DB_PASSWORD}@db:5432/mastercap?sslmode=disable
-      - REDIS_URL=redis://cache:6379
-      - MINIO_ENDPOINT=storage:9000
+      <<: *app-db-env
     depends_on:
-      - db
-      - cache
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started
+      storage:
+        condition: service_started
     networks:
       - mastercap-net
 
   db:
     image: postgres:16-alpine
+    env_file:
+      - .env
     environment:
-      - POSTGRES_DB=mastercap
-      - POSTGRES_USER=mastercap
-      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      POSTGRES_DB: mastercap
+      POSTGRES_USER: mastercap
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./backend/migrations/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./backend/migrations/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./backend/migrations/003_performance_indexes.sql:/docker-entrypoint-initdb.d/02-performance.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mastercap"]
+      test: ["CMD-SHELL", "pg_isready -U mastercap -d mastercap"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
     networks:
       - mastercap-net
 
@@ -88,19 +118,28 @@ services:
   storage:
     image: minio/minio
     command: server /data --console-address ":9001"
+    env_file:
+      - .env
     environment:
-      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
-      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     volumes:
       - miniodata:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
     networks:
       - mastercap-net
 
   search:
     image: typesense/typesense:26.0
-    command: --data-dir /data --api-key=${TYPESENSE_API_KEY}
+    command: --data-dir /data --api-key=${TYPESENSE_API_KEY} --listen-port 8108 --enable-cors
+    env_file:
+      - .env
     volumes:
       - typesensedata:/data
+    ports:
+      - "8108:8108"
     networks:
       - mastercap-net
 

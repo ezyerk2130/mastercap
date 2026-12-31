@@ -1,4 +1,23 @@
+# Local development: hot reload for API + Next.js. Use this file on its own (not merged with docker-compose.yml).
+#
+#   cp .env.example .env
+#   docker compose -f docker-compose.dev.yml up --build
+#
 version: '3.9'
+
+x-app-db-env: &app-db-env
+  DATABASE_URL: postgres://mastercap:${DB_PASSWORD}@db:5432/mastercap?sslmode=disable
+  REDIS_URL: redis://cache:6379
+  MINIO_ENDPOINT: storage:9000
+  MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+  MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+  MINIO_BUCKET_DOCS: ${MINIO_BUCKET_DOCS:-mastercap-documents}
+  TYPESENSE_HOST: search
+  TYPESENSE_API_KEY: ${TYPESENSE_API_KEY}
+  JWT_SECRET: ${JWT_SECRET}
+  JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+  GO_ENV: development
 
 services:
   web:
@@ -6,18 +25,21 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       target: dev
+    env_file:
+      - .env
     volumes:
       - ./frontend/src:/app/src
       - ./frontend/messages:/app/messages
       - ./frontend/public:/app/public
     environment:
-      - NODE_ENV=development
-      - NEXT_PUBLIC_API_URL=http://localhost:8080
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
     ports:
       - "3000:3000"
     command: npm run dev
     depends_on:
-      - api
+      api:
+        condition: service_started
     networks:
       - mastercap-net
 
@@ -26,16 +48,12 @@ services:
       context: ./backend
       dockerfile: Dockerfile
       target: dev
+    env_file:
+      - .env
     volumes:
       - ./backend:/app
     environment:
-      - DATABASE_URL=postgres://mastercap:${DB_PASSWORD}@db:5432/mastercap?sslmode=disable
-      - REDIS_URL=redis://cache:6379
-      - MINIO_ENDPOINT=storage:9000
-      - TYPESENSE_HOST=search
-      - JWT_SECRET=${JWT_SECRET}
-      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
-      - GO_ENV=development
+      <<: *app-db-env
     ports:
       - "8080:8080"
     command: go run github.com/air-verse/air@latest -c .air.toml
@@ -43,6 +61,10 @@ services:
       db:
         condition: service_healthy
       cache:
+        condition: service_started
+      storage:
+        condition: service_started
+      search:
         condition: service_started
     networks:
       - mastercap-net
@@ -52,34 +74,40 @@ services:
       context: ./backend
       dockerfile: Dockerfile.worker
       target: dev
+    env_file:
+      - .env
     volumes:
       - ./backend:/app
     environment:
-      - DATABASE_URL=postgres://mastercap:${DB_PASSWORD}@db:5432/mastercap?sslmode=disable
-      - REDIS_URL=redis://cache:6379
-      - MINIO_ENDPOINT=storage:9000
-      - GO_ENV=development
+      <<: *app-db-env
     command: go run github.com/air-verse/air@latest -c .air.worker.toml
     depends_on:
-      - db
-      - cache
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started
+      storage:
+        condition: service_started
     networks:
       - mastercap-net
 
   db:
     image: postgres:16-alpine
+    env_file:
+      - .env
     environment:
-      - POSTGRES_DB=mastercap
-      - POSTGRES_USER=mastercap
-      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      POSTGRES_DB: mastercap
+      POSTGRES_USER: mastercap
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./backend/migrations/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./backend/migrations/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./backend/migrations/003_performance_indexes.sql:/docker-entrypoint-initdb.d/02-performance.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mastercap"]
+      test: ["CMD-SHELL", "pg_isready -U mastercap -d mastercap"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
     ports:
       - "5432:5432"
     networks:
@@ -98,9 +126,11 @@ services:
   storage:
     image: minio/minio
     command: server /data --console-address ":9001"
+    env_file:
+      - .env
     environment:
-      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
-      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     volumes:
       - miniodata:/data
     ports:
@@ -111,7 +141,9 @@ services:
 
   search:
     image: typesense/typesense:26.0
-    command: --data-dir /data --api-key=${TYPESENSE_API_KEY}
+    command: --data-dir /data --api-key=${TYPESENSE_API_KEY} --listen-port 8108 --enable-cors
+    env_file:
+      - .env
     volumes:
       - typesensedata:/data
     ports:

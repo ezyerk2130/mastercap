@@ -21,8 +21,7 @@ import type {
   ComplianceItem,
   StampDutyCalculation,
 } from "@/types/api";
-
-const ORG_ID = "00000000-0000-0000-0000-000000000000"; // TODO: from auth context
+import { useOrganization } from "@/hooks/useOrganization";
 
 // ---------- Skeletons ----------
 
@@ -41,6 +40,7 @@ function StatusCardSkeleton() {
 export default function CompliancePage() {
   const t = useTranslations("compliance");
   const tc = useTranslations("common");
+  const { orgId } = useOrganization();
 
   const [stampDutyAmount, setStampDutyAmount] = useState("");
   const [stampDutyResult, setStampDutyResult] = useState<StampDutyCalculation | null>(null);
@@ -52,10 +52,11 @@ export default function CompliancePage() {
     isError,
     refetch,
   } = useQuery({
-    queryKey: ["compliance", ORG_ID],
+    queryKey: ["compliance", orgId],
+    enabled: Boolean(orgId),
     queryFn: () =>
       api.get<ApiResponse<ComplianceItem[]>>(
-        `/api/v1/org/${ORG_ID}/compliance`
+        `/api/v1/org/${orgId}/compliance`
       ),
   });
 
@@ -90,7 +91,7 @@ export default function CompliancePage() {
   const stampDutyMutation = useMutation({
     mutationFn: (amount: number) =>
       api.post<ApiResponse<StampDutyCalculation>>(
-        `/api/v1/org/${ORG_ID}/compliance/stamp-duty`,
+        `/api/v1/org/${orgId}/compliance/stamp-duty`,
         { transfer_amount: amount }
       ),
     onSuccess: (data) => {
@@ -108,13 +109,13 @@ export default function CompliancePage() {
   // Generate Form 14b
   const generateUboMutation = useMutation({
     mutationFn: () =>
-      api.post(`/api/v1/org/${ORG_ID}/compliance/ubo-report`),
+      api.post(`/api/v1/org/${orgId}/compliance/ubo-report`),
   });
 
   // Draft annual return
   const draftAnnualReturnMutation = useMutation({
     mutationFn: () =>
-      api.post(`/api/v1/org/${ORG_ID}/compliance/annual-return`),
+      api.post(`/api/v1/org/${orgId}/compliance/annual-return`),
   });
 
   const overallConfig = {

@@ -23,7 +23,7 @@ CREATE TABLE organizations (
 -- Row-Level Security
 ALTER TABLE organizations ENABLE ROW LEVEL SECURITY;
 CREATE POLICY organizations_isolation ON organizations
-  USING (id = current_setting('app.current_org_id')::UUID);
+  USING (id = current_setting('app.current_org_id', true)::UUID);
 
 -- Users
 CREATE TABLE users (
@@ -44,7 +44,11 @@ CREATE TABLE users (
 
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 CREATE POLICY users_isolation ON users
-  USING (org_id = current_setting('app.current_org_id')::UUID OR is_internal = true);
+  USING (
+    COALESCE(current_setting('app.current_org_id', true), '') = ''
+    OR org_id = current_setting('app.current_org_id', true)::UUID
+    OR is_internal = true
+  );
 
 -- Share classes
 CREATE TABLE share_classes (
@@ -60,7 +64,7 @@ CREATE TABLE share_classes (
 
 ALTER TABLE share_classes ENABLE ROW LEVEL SECURITY;
 CREATE POLICY share_classes_isolation ON share_classes
-  USING (org_id = current_setting('app.current_org_id')::UUID);
+  USING (org_id = current_setting('app.current_org_id', true)::UUID);
 
 -- Shareholders (can be persons or entities)
 CREATE TABLE shareholders (
@@ -81,7 +85,7 @@ CREATE TABLE shareholders (
 
 ALTER TABLE shareholders ENABLE ROW LEVEL SECURITY;
 CREATE POLICY shareholders_isolation ON shareholders
-  USING (org_id = current_setting('app.current_org_id')::UUID);
+  USING (org_id = current_setting('app.current_org_id', true)::UUID);
 
 -- Share ledger (every share event)
 CREATE TABLE share_transactions (
@@ -107,7 +111,7 @@ CREATE TABLE share_transactions (
 
 ALTER TABLE share_transactions ENABLE ROW LEVEL SECURITY;
 CREATE POLICY share_transactions_isolation ON share_transactions
-  USING (org_id = current_setting('app.current_org_id')::UUID);
+  USING (org_id = current_setting('app.current_org_id', true)::UUID);
 
 -- ESOP grants
 CREATE TABLE esop_grants (
@@ -128,7 +132,7 @@ CREATE TABLE esop_grants (
 
 ALTER TABLE esop_grants ENABLE ROW LEVEL SECURITY;
 CREATE POLICY esop_grants_isolation ON esop_grants
-  USING (org_id = current_setting('app.current_org_id')::UUID);
+  USING (org_id = current_setting('app.current_org_id', true)::UUID);
 
 -- Directors and board
 CREATE TABLE directors (
@@ -148,7 +152,7 @@ CREATE TABLE directors (
 
 ALTER TABLE directors ENABLE ROW LEVEL SECURITY;
 CREATE POLICY directors_isolation ON directors
-  USING (org_id = current_setting('app.current_org_id')::UUID);
+  USING (org_id = current_setting('app.current_org_id', true)::UUID);
 
 -- Committees
 CREATE TABLE committees (
@@ -161,7 +165,7 @@ CREATE TABLE committees (
 
 ALTER TABLE committees ENABLE ROW LEVEL SECURITY;
 CREATE POLICY committees_isolation ON committees
-  USING (org_id = current_setting('app.current_org_id')::UUID);
+  USING (org_id = current_setting('app.current_org_id', true)::UUID);
 
 CREATE TABLE committee_members (
   id           UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -190,7 +194,7 @@ CREATE TABLE resolutions (
 
 ALTER TABLE resolutions ENABLE ROW LEVEL SECURITY;
 CREATE POLICY resolutions_isolation ON resolutions
-  USING (org_id = current_setting('app.current_org_id')::UUID);
+  USING (org_id = current_setting('app.current_org_id', true)::UUID);
 
 -- Document vault
 CREATE TABLE documents (
@@ -214,7 +218,7 @@ CREATE TABLE documents (
 
 ALTER TABLE documents ENABLE ROW LEVEL SECURITY;
 CREATE POLICY documents_isolation ON documents
-  USING (org_id = current_setting('app.current_org_id')::UUID);
+  USING (org_id = current_setting('app.current_org_id', true)::UUID);
 
 -- Immutable audit log
 CREATE TABLE audit_log (
@@ -233,7 +237,10 @@ CREATE TABLE audit_log (
 -- Audit log is append-only — no RLS delete policy, no update policy
 ALTER TABLE audit_log ENABLE ROW LEVEL SECURITY;
 CREATE POLICY audit_log_read ON audit_log FOR SELECT
-  USING (org_id = current_setting('app.current_org_id')::UUID);
+  USING (org_id = current_setting('app.current_org_id', true)::UUID);
+CREATE POLICY audit_log_insert ON audit_log
+  FOR INSERT
+  WITH CHECK (true);
 
 -- Onboarding pipeline (internal admin)
 CREATE TABLE onboarding_cases (
@@ -259,7 +266,7 @@ CREATE TABLE compliance_items (
 
 ALTER TABLE compliance_items ENABLE ROW LEVEL SECURITY;
 CREATE POLICY compliance_items_isolation ON compliance_items
-  USING (org_id = current_setting('app.current_org_id')::UUID);
+  USING (org_id = current_setting('app.current_org_id', true)::UUID);
 
 -- System configuration (admin-managed settings)
 CREATE TABLE system_config (
@@ -312,16 +319,41 @@ CREATE INDEX idx_share_classes_org_id ON share_classes(org_id);
 CREATE INDEX idx_shareholders_org_id ON shareholders(org_id);
 CREATE INDEX idx_share_transactions_org_id ON share_transactions(org_id);
 CREATE INDEX idx_share_transactions_date ON share_transactions(org_id, transaction_date);
+CREATE INDEX idx_share_transactions_to_holder ON share_transactions(org_id, to_shareholder_id, share_class_id)
+  WHERE to_shareholder_id IS NOT NULL;
+CREATE INDEX idx_share_transactions_from_holder ON share_transactions(org_id, from_shareholder_id, share_class_id)
+  WHERE from_shareholder_id IS NOT NULL;
+CREATE INDEX idx_share_transactions_org_created ON share_transactions(org_id, created_at DESC);
 CREATE INDEX idx_esop_grants_org_id ON esop_grants(org_id);
 CREATE INDEX idx_esop_grants_employee ON esop_grants(employee_id);
+CREATE INDEX idx_esop_grants_org_grant_date ON esop_grants(org_id, grant_date DESC);
 CREATE INDEX idx_directors_org_id ON directors(org_id);
+CREATE INDEX idx_directors_org_active ON directors(org_id, appointment_date) WHERE resignation_date IS NULL;
 CREATE INDEX idx_resolutions_org_id ON resolutions(org_id);
+CREATE INDEX idx_resolutions_org_created ON resolutions(org_id, created_at DESC);
 CREATE INDEX idx_committees_org_id ON committees(org_id);
 CREATE INDEX idx_committee_members_committee ON committee_members(committee_id);
 CREATE INDEX idx_documents_org_id ON documents(org_id);
 CREATE INDEX idx_documents_type ON documents(org_id, document_type);
+CREATE INDEX idx_documents_org_created ON documents(org_id, created_at DESC);
 CREATE INDEX idx_audit_log_org_id ON audit_log(org_id);
 CREATE INDEX idx_audit_log_entity ON audit_log(entity_type, entity_id);
+CREATE INDEX idx_audit_log_org_created ON audit_log(org_id, created_at DESC);
 CREATE INDEX idx_compliance_items_org_id ON compliance_items(org_id);
 CREATE INDEX idx_compliance_items_due ON compliance_items(org_id, due_date);
+CREATE INDEX idx_compliance_items_org_status_due ON compliance_items(org_id, status, due_date);
 CREATE INDEX idx_onboarding_cases_stage ON onboarding_cases(stage);
+CREATE INDEX idx_onboarding_cases_org ON onboarding_cases(org_id);
+CREATE INDEX idx_onboarding_cases_stage_updated ON onboarding_cases(stage, updated_at DESC);
+
+-- Grants for application DB user (POSTGRES_USER / mastercap in Docker)
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'mastercap') THEN
+    GRANT USAGE ON SCHEMA public TO mastercap;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO mastercap;
+    GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO mastercap;
+  END IF;
+END
+$$;
+

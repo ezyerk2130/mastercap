@@ -9,8 +9,7 @@ import { z } from "zod";
 import { api } from "@/lib/api";
 import { formatDateTZ } from "@/lib/utils";
 import type { ApiResponse, Organization } from "@/types/api";
-
-const ORG_ID = "00000000-0000-0000-0000-000000000000"; // TODO: from org context
+import { useOrganization } from "@/hooks/useOrganization";
 
 // ---------- Zod schema for preferences ----------
 
@@ -40,12 +39,14 @@ function SectionSkeleton() {
 export default function SettingsPage() {
   const t = useTranslations("settings");
   const tc = useTranslations("common");
+  const { orgId } = useOrganization();
 
   // Fetch org data
   const orgQuery = useQuery({
-    queryKey: ["org-info", ORG_ID],
+    queryKey: ["org-info", orgId],
+    enabled: Boolean(orgId),
     queryFn: () =>
-      api.get<ApiResponse<Organization>>(`/api/v1/org/${ORG_ID}`),
+      api.get<ApiResponse<Organization>>(`/api/v1/org/${orgId}`),
   });
 
   const org = orgQuery.data?.data;

@@ -22,8 +22,7 @@ import type {
   BoardResolution,
   Shareholder,
 } from "@/types/api";
-
-const ORG_ID = "00000000-0000-0000-0000-000000000000"; // TODO: from auth context
+import { useOrganization } from "@/hooks/useOrganization";
 
 // ---------- Schemas ----------
 
@@ -228,6 +227,7 @@ function SlideOver({
 export default function GovernancePage() {
   const t = useTranslations("governance");
   const tc = useTranslations("common");
+  const { orgId } = useOrganization();
   const queryClient = useQueryClient();
 
   const [addDirectorOpen, setAddDirectorOpen] = useState(false);
@@ -246,19 +246,21 @@ export default function GovernancePage() {
     isError,
     refetch,
   } = useQuery({
-    queryKey: ["governance-tree", ORG_ID],
+    queryKey: ["governance-tree", orgId],
+    enabled: Boolean(orgId),
     queryFn: () =>
       api.get<ApiResponse<GovernanceTreeData>>(
-        `/api/v1/org/${ORG_ID}/governance/tree`
+        `/api/v1/org/${orgId}/governance/tree`
       ),
   });
 
   // Fetch resolutions separately
   const { data: resolutionsData } = useQuery({
-    queryKey: ["resolutions", ORG_ID],
+    queryKey: ["resolutions", orgId],
+    enabled: Boolean(orgId),
     queryFn: () =>
       api.get<ApiResponse<BoardResolution[]>>(
-        `/api/v1/org/${ORG_ID}/governance/resolutions`
+        `/api/v1/org/${orgId}/governance/resolutions`
       ),
   });
 
@@ -276,27 +278,27 @@ export default function GovernancePage() {
   // Mutations
   const addDirectorMutation = useMutation({
     mutationFn: (data: AddDirectorForm) =>
-      api.post(`/api/v1/org/${ORG_ID}/governance/directors`, data),
+      api.post(`/api/v1/org/${orgId}/governance/directors`, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["governance-tree", ORG_ID] });
+      queryClient.invalidateQueries({ queryKey: ["governance-tree", orgId] });
       setAddDirectorOpen(false);
     },
   });
 
   const createCommitteeMutation = useMutation({
     mutationFn: (data: CreateCommitteeForm) =>
-      api.post(`/api/v1/org/${ORG_ID}/governance/committees`, data),
+      api.post(`/api/v1/org/${orgId}/governance/committees`, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["governance-tree", ORG_ID] });
+      queryClient.invalidateQueries({ queryKey: ["governance-tree", orgId] });
       setCreateCommitteeOpen(false);
     },
   });
 
   const newResolutionMutation = useMutation({
     mutationFn: (data: NewResolutionForm) =>
-      api.post(`/api/v1/org/${ORG_ID}/governance/resolutions`, data),
+      api.post(`/api/v1/org/${orgId}/governance/resolutions`, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["resolutions", ORG_ID] });
+      queryClient.invalidateQueries({ queryKey: ["resolutions", orgId] });
       setNewResolutionOpen(false);
     },
   });

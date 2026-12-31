@@ -11,8 +11,7 @@ import { cn } from "@/lib/utils";
 import { DocumentCard } from "@/components/vault/DocumentCard";
 import { DocumentUploader } from "@/components/vault/DocumentUploader";
 import type { ApiResponse, Document } from "@/types/api";
-
-const ORG_ID = "00000000-0000-0000-0000-000000000000"; // TODO: from auth context
+import { useOrganization } from "@/hooks/useOrganization";
 
 interface SearchHit {
   document_id: string;
@@ -70,6 +69,7 @@ function CardSkeleton() {
 export default function VaultPage() {
   const t = useTranslations("vault");
   const tc = useTranslations("common");
+  const { orgId } = useOrganization();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -85,12 +85,12 @@ export default function VaultPage() {
     isError,
     refetch,
   } = useQuery({
-    queryKey: ["vault-documents", ORG_ID],
+    queryKey: ["vault-documents", orgId],
     queryFn: () =>
       api.get<ApiResponse<Document[]>>(
-        `/api/v1/org/${ORG_ID}/vault/documents`
+        `/api/v1/org/${orgId}/vault/documents`
       ),
-    enabled: !isSearching,
+    enabled: Boolean(orgId) && !isSearching,
   });
 
   // Search query (used when search input has text)
@@ -99,13 +99,13 @@ export default function VaultPage() {
     isLoading: isSearchLoading,
     isError: isSearchError,
   } = useQuery({
-    queryKey: ["vault-search", ORG_ID, debouncedQuery],
+    queryKey: ["vault-search", orgId, debouncedQuery],
     queryFn: () =>
       api.get<ApiResponse<SearchResult>>(
-        `/api/v1/org/${ORG_ID}/vault/search`,
+        `/api/v1/org/${orgId}/vault/search`,
         { q: debouncedQuery }
       ),
-    enabled: isSearching,
+    enabled: Boolean(orgId) && isSearching,
   });
 
   const documents = documentsData?.data ?? [];
@@ -153,10 +153,10 @@ export default function VaultPage() {
             <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl bg-white p-6 shadow-xl focus:outline-none">
               <Dialog.Title className="sr-only">{t("uploadTitle")}</Dialog.Title>
               <DocumentUploader
-                orgId={ORG_ID}
+                orgId={orgId}
                 onUploadComplete={() => {
                   queryClient.invalidateQueries({
-                    queryKey: ["vault-documents", ORG_ID],
+                    queryKey: ["vault-documents", orgId],
                   });
                 }}
                 onClose={() => setUploadOpen(false)}

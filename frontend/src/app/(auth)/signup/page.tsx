@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { api, ApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import type { ApiResponse, RegisterResponse } from "@/types/api";
 
 const signupSchema = z
@@ -29,6 +30,7 @@ type SignupFormValues = z.infer<typeof signupSchema>;
 export default function SignupPage() {
   const t = useTranslations("auth");
   const router = useRouter();
+  const { setUser } = useAuth();
   const [apiError, setApiError] = useState<string | null>(null);
 
   const {
@@ -66,6 +68,8 @@ export default function SignupPage() {
 
       localStorage.setItem("access_token", data.access_token);
       localStorage.setItem("refresh_token", data.refresh_token);
+      localStorage.setItem("org_name", data.organization.name);
+      setUser(data.user);
 
       router.push("/overview");
     } catch (error) {

@@ -22,14 +22,19 @@ export function useOrganization(): OrgContextValue {
  * Hook that derives org info from the authenticated user.
  * Used internally by OrgProvider.
  */
+function getStoredOrgName(): string {
+  if (typeof window === "undefined") return "";
+  return localStorage.getItem("org_name") ?? "";
+}
+
 export function useOrgFromAuth(): OrgContextValue {
   const { user } = useAuth();
 
   return useMemo(
     () => ({
       orgId: user?.org_id ?? "",
-      orgName: user?.full_name ?? "",
+      orgName: getStoredOrgName(),
     }),
-    [user?.org_id, user?.full_name]
+    [user?.org_id]
   );
 }
