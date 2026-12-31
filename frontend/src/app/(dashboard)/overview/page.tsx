@@ -9,9 +9,9 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { ComplianceHeatmap } from "@/components/charts/ComplianceHeatmap";
 import type {
   ApiResponse,
-  CapTableEntry,
+  CapTableResponse,
   ShareTransaction,
-  ComplianceItem,
+  ComplianceStatusResponse,
 } from "@/types/api";
 import { useOrganization } from "@/hooks/useOrganization";
 
@@ -115,7 +115,7 @@ export default function OverviewPage() {
     queryKey: ["capTable", orgId],
     enabled: Boolean(orgId),
     queryFn: () =>
-      api.get<ApiResponse<CapTableEntry[]>>(
+      api.get<ApiResponse<CapTableResponse>>(
         `/api/v1/org/${orgId}/cap-table`
       ),
   });
@@ -134,14 +134,14 @@ export default function OverviewPage() {
     queryKey: ["complianceStatus", orgId],
     enabled: Boolean(orgId),
     queryFn: () =>
-      api.get<ApiResponse<ComplianceItem[]>>(
+      api.get<ApiResponse<ComplianceStatusResponse>>(
         `/api/v1/org/${orgId}/compliance/status`
       ),
   });
 
   // --- Derived metrics ---
 
-  const capTableData = capTableQuery.data?.data ?? [];
+  const capTableData = capTableQuery.data?.data?.entries ?? [];
   const totalShares = capTableData.reduce(
     (sum, e) => sum + Number(e.total_shares),
     0
@@ -156,13 +156,14 @@ export default function OverviewPage() {
     return sum + pv * shares;
   }, 0);
 
-  const complianceItems = complianceQuery.data?.data ?? [];
-  const submittedCount = complianceItems.filter(
-    (c) => c.status === "submitted"
-  ).length;
+  const complianceStatus = complianceQuery.data?.data;
+  const complianceItems = complianceStatus?.items ?? [];
+  const complianceSummary = complianceStatus?.summary;
   const complianceScore =
-    complianceItems.length > 0
-      ? Math.round((submittedCount / complianceItems.length) * 100)
+    complianceSummary && complianceSummary.total > 0
+      ? Math.round(
+          (complianceSummary.submitted / complianceSummary.total) * 100
+        )
       : 0;
 
   const transactions = transactionsQuery.data?.data ?? [];

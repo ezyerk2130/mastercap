@@ -23,7 +23,13 @@ import { CurrencyDisplay } from "@/components/shared/CurrencyDisplay";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { CapTableDonut, type DonutSegment } from "@/components/charts/CapTableDonut";
 import { DilutionModeler } from "@/components/charts/DilutionModeler";
-import type { ApiResponse, CapTableEntry, ShareClass, Shareholder } from "@/types/api";
+import type {
+  ApiResponse,
+  CapTableEntry,
+  CapTableResponse,
+  ShareClass,
+  Shareholder,
+} from "@/types/api";
 import { useOrganization } from "@/hooks/useOrganization";
 
 // ---------- Zod Schemas ----------
@@ -92,7 +98,7 @@ export default function CapTablePage() {
     queryKey: ["cap-table", orgId],
     enabled: Boolean(orgId),
     queryFn: () =>
-      api.get<ApiResponse<CapTableEntry[]>>(
+      api.get<ApiResponse<CapTableResponse>>(
         `/api/v1/org/${orgId}/cap-table`
       ),
   });
@@ -117,7 +123,7 @@ export default function CapTablePage() {
       ),
   });
 
-  const entries = capTableData?.data ?? [];
+  const entries = capTableData?.data?.entries ?? [];
   const shareholders = shareholdersData?.data ?? [];
   const shareClasses = shareClassesData?.data ?? [];
 
