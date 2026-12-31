@@ -24,8 +24,7 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { CapTableDonut, type DonutSegment } from "@/components/charts/CapTableDonut";
 import { DilutionModeler } from "@/components/charts/DilutionModeler";
 import type { ApiResponse, CapTableEntry, ShareClass, Shareholder } from "@/types/api";
-
-const ORG_ID = "00000000-0000-0000-0000-000000000000"; // TODO: from auth context
+import { useOrganization } from "@/hooks/useOrganization";
 
 // ---------- Zod Schemas ----------
 
@@ -77,6 +76,7 @@ function ChartSkeleton() {
 export default function CapTablePage() {
   const t = useTranslations("capTable");
   const tc = useTranslations("common");
+  const { orgId } = useOrganization();
   const queryClient = useQueryClient();
   const [sorting, setSorting] = useState<SortingState>([]);
   const [issueDialogOpen, setIssueDialogOpen] = useState(false);
@@ -89,28 +89,31 @@ export default function CapTablePage() {
     isError,
     refetch,
   } = useQuery({
-    queryKey: ["cap-table", ORG_ID],
+    queryKey: ["cap-table", orgId],
+    enabled: Boolean(orgId),
     queryFn: () =>
       api.get<ApiResponse<CapTableEntry[]>>(
-        `/api/v1/org/${ORG_ID}/cap-table`
+        `/api/v1/org/${orgId}/cap-table`
       ),
   });
 
   // Fetch shareholders for dropdowns
   const { data: shareholdersData } = useQuery({
-    queryKey: ["shareholders", ORG_ID],
+    queryKey: ["shareholders", orgId],
+    enabled: Boolean(orgId),
     queryFn: () =>
       api.get<ApiResponse<Shareholder[]>>(
-        `/api/v1/org/${ORG_ID}/shareholders`
+        `/api/v1/org/${orgId}/shareholders`
       ),
   });
 
   // Fetch share classes for dropdowns
   const { data: shareClassesData } = useQuery({
-    queryKey: ["share-classes", ORG_ID],
+    queryKey: ["share-classes", orgId],
+    enabled: Boolean(orgId),
     queryFn: () =>
       api.get<ApiResponse<ShareClass[]>>(
-        `/api/v1/org/${ORG_ID}/share-classes`
+        `/api/v1/org/${orgId}/share-classes`
       ),
   });
 
@@ -298,26 +301,26 @@ export default function CapTablePage() {
   // Mutations
   const issueMutation = useMutation({
     mutationFn: (data: IssueSharesForm) =>
-      api.post(`/api/v1/org/${ORG_ID}/transactions`, {
+      api.post(`/api/v1/org/${orgId}/transactions`, {
         ...data,
         transaction_type: "issue",
         currency: "USD",
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["cap-table", ORG_ID] });
+      queryClient.invalidateQueries({ queryKey: ["cap-table", orgId] });
       setIssueDialogOpen(false);
     },
   });
 
   const transferMutation = useMutation({
     mutationFn: (data: TransferSharesForm) =>
-      api.post(`/api/v1/org/${ORG_ID}/transactions`, {
+      api.post(`/api/v1/org/${orgId}/transactions`, {
         ...data,
         transaction_type: "transfer",
         currency: "USD",
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["cap-table", ORG_ID] });
+      queryClient.invalidateQueries({ queryKey: ["cap-table", orgId] });
       setTransferDialogOpen(false);
     },
   });

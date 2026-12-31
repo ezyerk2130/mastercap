@@ -13,8 +13,7 @@ import type {
   ShareTransaction,
   ComplianceItem,
 } from "@/types/api";
-
-const ORG_ID = "00000000-0000-0000-0000-000000000000";
+import { useOrganization } from "@/hooks/useOrganization";
 
 // ---------------------------------------------------------------------------
 // Skeleton helpers
@@ -108,31 +107,35 @@ const TX_TYPE_VARIANT: Record<string, "success" | "info" | "danger" | "warning" 
 export default function OverviewPage() {
   const t = useTranslations("dashboard");
   const tc = useTranslations("common");
+  const { orgId } = useOrganization();
 
   // --- Queries ---
 
   const capTableQuery = useQuery({
-    queryKey: ["capTable", ORG_ID],
+    queryKey: ["capTable", orgId],
+    enabled: Boolean(orgId),
     queryFn: () =>
       api.get<ApiResponse<CapTableEntry[]>>(
-        `/api/v1/org/${ORG_ID}/cap-table`
+        `/api/v1/org/${orgId}/cap-table`
       ),
   });
 
   const transactionsQuery = useQuery({
-    queryKey: ["recentTransactions", ORG_ID],
+    queryKey: ["recentTransactions", orgId],
+    enabled: Boolean(orgId),
     queryFn: () =>
       api.get<ApiResponse<ShareTransaction[]>>(
-        `/api/v1/org/${ORG_ID}/cap-table/history`,
+        `/api/v1/org/${orgId}/cap-table/history`,
         { per_page: "5" }
       ),
   });
 
   const complianceQuery = useQuery({
-    queryKey: ["complianceStatus", ORG_ID],
+    queryKey: ["complianceStatus", orgId],
+    enabled: Boolean(orgId),
     queryFn: () =>
       api.get<ApiResponse<ComplianceItem[]>>(
-        `/api/v1/org/${ORG_ID}/compliance/status`
+        `/api/v1/org/${orgId}/compliance/status`
       ),
   });
 
